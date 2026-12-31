@@ -273,8 +273,8 @@ pub(crate) async fn sync_all_follows(state: &AppState) -> Result<usize, meridian
 /// Runs [`sync_all_follows`] periodically.
 pub fn spawn_follows_sync(state: AppState, mut shutdown_rx: watch::Receiver<bool>) {
     tokio::spawn(async move {
-        const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-        const START_DELAY: Duration = Duration::from_secs(120);
+        const INTERVAL: Duration = Duration::from_hours(6);
+        const START_DELAY: Duration = Duration::from_mins(2);
         let mut ticker = tokio::time::interval(INTERVAL);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         tokio::time::sleep(START_DELAY).await;

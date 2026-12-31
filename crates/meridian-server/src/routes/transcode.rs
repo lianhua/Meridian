@@ -80,6 +80,7 @@ pub struct TranscodeSettingsResponse {
 }
 
 /// `POST /api/v1/playback/{media_file_id}/transcode`
+#[allow(clippy::too_many_lines)]
 pub async fn create_transcode(
     State(state): State<AppState>,
     RequestId(request_id): RequestId,
