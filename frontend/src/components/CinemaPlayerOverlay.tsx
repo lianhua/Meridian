@@ -190,7 +190,7 @@ export function CinemaPlayerOverlay({
     if (data.transcode === null) return false
     // Over the account's resolution cap the server refuses direct delivery, so always convert.
     if (
-      data.max_resolution !== null &&
+      data.max_resolution != null &&
       (mainVideo(data.streams)?.height ?? 0) > data.max_resolution
     ) {
       return true
@@ -204,7 +204,7 @@ export function CinemaPlayerOverlay({
       typeof next.quality.height === 'number' ||
       (next.quality.height === 'original' &&
         (plan.undecodableLabel !== null ||
-          (data.max_resolution !== null &&
+          (data.max_resolution != null &&
             (mainVideo(data.streams)?.height ?? 0) > data.max_resolution))) ||
       (next.quality.height === 'auto' && needsConversion(data, plan))
     )

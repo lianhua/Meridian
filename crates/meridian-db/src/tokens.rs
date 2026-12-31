@@ -84,7 +84,7 @@ impl TokenRepo {
                    u.allowed_library_ids,
                    u.max_content_rating,
                    u.max_concurrent_streams,
-                   u.max_resolution,
+                   u.max_resolution::smallint AS max_resolution,
                    u.personal_p115_acct_id,
                    u.playback_account_policy,
                    u.can_request,

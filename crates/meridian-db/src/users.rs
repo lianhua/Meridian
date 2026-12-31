@@ -11,7 +11,8 @@ use crate::DbError;
 macro_rules! user_cols {
     () => {
         "id, username, password_hash, role, allowed_library_ids, \
-         max_content_rating, max_concurrent_streams, max_resolution, \
+         max_content_rating, max_concurrent_streams, \
+         max_resolution::smallint AS max_resolution, \
          personal_p115_acct_id, playback_account_policy, can_request, disabled, created_at, updated_at"
     };
 }
@@ -200,7 +201,7 @@ impl UserRepo {
                  id, username, password_hash, role, allowed_library_ids, \
                  max_content_rating, max_concurrent_streams, max_resolution, \
                  personal_p115_acct_id, playback_account_policy, can_request \
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ",
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::smallint, $9, $10, $11) RETURNING ",
             user_cols!()
         ))
         .bind(user_id)
@@ -257,7 +258,7 @@ impl UserRepo {
                  allowed_library_ids = $3, \
                  max_content_rating = $4, \
                  max_concurrent_streams = $5, \
-                 max_resolution = $6, \
+                 max_resolution = $6::smallint, \
                  personal_p115_acct_id = $7, \
                  playback_account_policy = $8, \
                  disabled = $9, \
