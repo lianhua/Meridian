@@ -47,6 +47,8 @@ export interface QualityMenu {
   offer: TranscodeOffer
   video: MediaStreamRecord | null
   choice: QualityChoice
+  /** Highest height the account may watch; `null` means no limit. */
+  maxHeight: number | null
   onChoice: (choice: QualityChoice) => void
 }
 
@@ -61,13 +63,17 @@ export function syncQuality(art: Artplayer, menu: QualityMenu | null) {
   const { offer, video, choice, onChoice } = menu
   // A 3840x1600 film counts as 4K.
   const sourceHeight = Math.max(video?.height ?? 0, ((video?.width ?? 0) * 9) / 16) || 2160
-  const tiers = offer.tiers.filter((tier) => tier.height <= sourceHeight * 1.1)
+  const cap = menu.maxHeight
+  const tiers = offer.tiers.filter(
+    (tier) => tier.height <= sourceHeight * 1.1 && (cap === null || tier.height <= cap),
+  )
   const tier = tiers.find((t) => t.height === choice.height)
   const rates = FRAME_RATES.filter((fps) => (video?.frame_rate ?? 0) > fps + 0.5)
 
+  // Sources over the cap cannot play directly at all, so hide 原始 then.
   const sizes: Choice<QualityChoice['height']>[] = [
     ...tiers.map((t) => ({ label: heightLabel(t.height), value: t.height })),
-    { label: '原始', value: 'original' },
+    ...(cap === null || sourceHeight <= cap ? [{ label: '原始', value: 'original' as const }] : []),
     { label: '自动', value: 'auto' },
   ]
   const label = sizes.find((size) => size.value === choice.height)?.label ?? '自动'

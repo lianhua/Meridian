@@ -17,6 +17,8 @@ pub struct ActiveSessionRecord {
     pub allowed_library_ids: Vec<Uuid>,
     pub max_content_rating: Option<String>,
     pub max_concurrent_streams: i32,
+    /// Highest video height the user may watch; `None` means no limit.
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     pub playback_account_policy: String,
     pub can_request: bool,
@@ -82,6 +84,7 @@ impl TokenRepo {
                    u.allowed_library_ids,
                    u.max_content_rating,
                    u.max_concurrent_streams,
+                   u.max_resolution,
                    u.personal_p115_acct_id,
                    u.playback_account_policy,
                    u.can_request,

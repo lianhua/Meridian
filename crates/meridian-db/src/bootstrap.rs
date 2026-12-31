@@ -91,6 +91,7 @@ pub async fn bootstrap_instance(
             allowed_library_ids: &[],
             max_content_rating: None,
             max_concurrent_streams: 8,
+            max_resolution: None,
             personal_p115_acct_id: None,
             playback_account_policy: "prefer",
             can_request: false,

@@ -348,6 +348,10 @@ pub async fn play_signed_media(
         None
     };
 
+    if let Some(user) = &user_opt {
+        ensure_resolution_cap(state.db.pool(), user.max_resolution, file.media_file_id, &request_id).await?;
+    }
+
     let pref = user_opt.as_ref().map(|u| PlaybackAccountPref {
         user_id: u.id,
         account_id: u.personal_p115_acct_id,
@@ -507,6 +511,8 @@ pub struct PlaybackSessionResponse {
     pub is_played: bool,
     pub browser_compat_warning: bool,
     pub browser_compat_hint: Option<String>,
+    /// Highest video height the caller may watch; `None` means no limit.
+    pub max_resolution: Option<i16>,
     /// Absent when the server cannot convert this file.
     pub transcode: Option<TranscodeOffer>,
 }
@@ -1283,6 +1289,7 @@ pub async fn create_playback_session(
             is_played: prog.is_some_and(|p| p.is_played),
             browser_compat_warning,
             browser_compat_hint,
+            max_resolution: auth.max_resolution,
             transcode,
         },
         request_id,
@@ -1302,6 +1309,37 @@ pub(crate) fn playable_file_name(file: &PlayableFileInfo) -> String {
         })
         .unwrap_or("video.mkv")
         .to_owned()
+}
+
+/// Rejects direct delivery when the source's video height exceeds the caller's per-user cap.
+/// The cinema player falls back to transcoding, which stays within the cap; external players
+/// that only direct-play get a clear message instead of silently exceeding the limit.
+pub(crate) async fn ensure_resolution_cap(
+    pool: &meridian_db::PgPool,
+    cap: Option<i16>,
+    media_file_id: Uuid,
+    request_id: &str,
+) -> Result<(), ApiError> {
+    let Some(cap) = cap else {
+        return Ok(());
+    };
+    let streams = PlaybackRepo::list_streams_for_file(pool, media_file_id)
+        .await
+        .map_err(|err| ApiError::from_db(&err, request_id))?;
+    let source_height = streams
+        .iter()
+        .filter(|s| s.stream_type == "video")
+        .find_map(|s| s.height)
+        .filter(|h| *h > 0);
+    if let Some(height) = source_height
+        && height > i32::from(cap)
+    {
+        return Err(ApiError::forbidden(
+            &format!("该账号最高分辨率为 {cap}P，本片源（{height}P）超出限制；请在内置影院播放，会自动转码到限制以内"),
+            request_id,
+        ));
+    }
+    Ok(())
 }
 
 async fn transcode_offer(

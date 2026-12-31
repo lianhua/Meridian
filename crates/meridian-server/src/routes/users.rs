@@ -38,6 +38,8 @@ pub struct CreateUserRequest {
     pub max_content_rating: Option<String>,
     #[serde(default = "default_streams")]
     pub max_concurrent_streams: i32,
+    /// Highest video height; `None` means no limit.
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     #[serde(default = "default_playback_policy")]
     pub playback_account_policy: String,
@@ -62,6 +64,8 @@ pub struct UpdateUserRequest {
     #[serde(default, deserialize_with = "deserialize_double_option")]
     pub max_content_rating: Option<Option<String>>,
     pub max_concurrent_streams: Option<i32>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    pub max_resolution: Option<Option<i16>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     pub personal_p115_acct_id: Option<Option<Uuid>>,
     pub playback_account_policy: Option<String>,
@@ -115,6 +119,7 @@ pub async fn create_user(
     validate_password(&payload.password, &request_id)?;
     let policy = validate_playback_policy(&payload.playback_account_policy, &request_id)?;
     let max_streams = validate_concurrent_streams(payload.max_concurrent_streams, &request_id)?;
+    let max_resolution = validate_max_resolution(payload.max_resolution, &request_id)?;
     let max_rating = clean_optional_rating(payload.max_content_rating);
     let lib_ids = dedupe_uuids(payload.allowed_library_ids);
 
@@ -133,6 +138,7 @@ pub async fn create_user(
             allowed_library_ids: &lib_ids,
             max_content_rating: max_rating.as_deref(),
             max_concurrent_streams: max_streams,
+            max_resolution,
             personal_p115_acct_id: payload.personal_p115_acct_id,
             playback_account_policy: policy,
             can_request: payload.can_request,
@@ -282,6 +288,10 @@ async fn build_update_params(
         Some(n) => Some(validate_concurrent_streams(n, request_id)?),
         None => None,
     };
+    let max_resolution = match payload.max_resolution {
+        Some(value) => Some(validate_max_resolution(value, request_id)?),
+        None => None,
+    };
     let password_hash = match payload.new_password {
         Some(raw) if !raw.trim().is_empty() => {
             validate_password(&raw, request_id)?;
@@ -295,6 +305,7 @@ async fn build_update_params(
         allowed_library_ids: payload.allowed_library_ids.map(dedupe_uuids),
         max_content_rating: payload.max_content_rating.map(clean_optional_rating),
         max_concurrent_streams: max_streams,
+        max_resolution,
         personal_p115_acct_id: payload.personal_p115_acct_id,
         playback_account_policy: policy,
         can_request: payload.can_request,
@@ -375,6 +386,23 @@ fn validate_concurrent_streams(val: i32, request_id: &str) -> Result<i32, ApiErr
         ));
     }
     Ok(val)
+}
+
+/// Accepts the video-height caps the cinema understands; `None` clears the limit.
+fn validate_max_resolution(
+    value: Option<i16>,
+    request_id: &str,
+) -> Result<Option<i16>, ApiError> {
+    const ALLOWED: [i16; 4] = [480, 720, 1080, 2160];
+    match value {
+        None => Ok(None),
+        Some(height) if ALLOWED.contains(&height) => Ok(Some(height)),
+        Some(_) => Err(ApiError::bad_request(
+            "INVALID_MAX_RESOLUTION",
+            "最高分辨率只支持 480 / 720 / 1080 / 2160，或不填表示不限制",
+            request_id,
+        )),
+    }
 }
 
 fn clean_optional_rating(raw: Option<String>) -> Option<String> {

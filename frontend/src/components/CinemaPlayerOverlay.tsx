@@ -188,6 +188,13 @@ export function CinemaPlayerOverlay({
     next: { quality: QualityChoice; audio: number | null; force?: boolean },
   ) => {
     if (data.transcode === null) return false
+    // Over the account's resolution cap the server refuses direct delivery, so always convert.
+    if (
+      data.max_resolution !== null &&
+      (mainVideo(data.streams)?.height ?? 0) > data.max_resolution
+    ) {
+      return true
+    }
     if (!next.force && playsDriveVersion(data, next.quality)) {
       return next.audio !== null && next.audio !== plan.intended?.stream_index
     }
@@ -195,7 +202,10 @@ export function CinemaPlayerOverlay({
       next.force ||
       (next.audio !== null && next.audio !== plan.automatic?.stream_index) ||
       typeof next.quality.height === 'number' ||
-      (next.quality.height === 'original' && plan.undecodableLabel !== null) ||
+      (next.quality.height === 'original' &&
+        (plan.undecodableLabel !== null ||
+          (data.max_resolution !== null &&
+            (mainVideo(data.streams)?.height ?? 0) > data.max_resolution))) ||
       (next.quality.height === 'auto' && needsConversion(data, plan))
     )
   }
@@ -576,7 +586,13 @@ export function CinemaPlayerOverlay({
     syncQuality(
       art,
       offer
-        ? { offer, video: mainVideo(session.streams), choice: quality, onChoice: (next) => onReplay({ quality: next }) }
+        ? {
+            offer,
+            video: mainVideo(session.streams),
+            choice: quality,
+            maxHeight: session.max_resolution,
+            onChoice: (next) => onReplay({ quality: next }),
+          }
         : null,
     )
   }, [art, asking, quality, session])

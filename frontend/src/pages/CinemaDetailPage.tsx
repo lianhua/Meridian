@@ -21,7 +21,10 @@ import {
 import {
   ApiClientError,
   createPlaybackSession,
+  fetchCinemaFollows,
   fetchCinemaItemDetail,
+  followSeason,
+  unfollowSeason,
   fetchCollection,
   fetchItemRatings,
   formatBytes,
@@ -223,6 +226,43 @@ export function CinemaDetailPage({
 
   const detail = detailQuery.data
   const opened = openedPoster(itemId)
+  const [followNotice, setFollowNotice] = useState<string | null>(null)
+
+  const followsQuery = useQuery({
+    queryKey: ['cinema', 'follows'],
+    queryFn: fetchCinemaFollows,
+  })
+
+  const follows = followsQuery.data ?? []
+  const canFollow =
+    detail != null &&
+    detail.item.media_source === 'tmdb' &&
+    (detail.item.media_kind === 'tv' || detail.item.media_kind === 'anime')
+  const followed =
+    canFollow && detail != null
+      ? (follows.find(
+          (f) =>
+            f.media_external_id === detail.item.media_external_id &&
+            f.target_season === selectedSeason,
+        ) ?? null)
+      : null
+
+  const followMut = useMutation({
+    mutationFn: (season: number) => followSeason(detail!.item.id, season),
+    onSuccess: () => {
+      setFollowNotice(null)
+      void queryClient.invalidateQueries({ queryKey: ['cinema', 'follows'] })
+    },
+    onError: (err) => setFollowNotice(errorText(err)),
+  })
+  const unfollowMut = useMutation({
+    mutationFn: (followId: string) => unfollowSeason(followId),
+    onSuccess: () => {
+      setFollowNotice(null)
+      void queryClient.invalidateQueries({ queryKey: ['cinema', 'follows'] })
+    },
+    onError: (err) => setFollowNotice(errorText(err)),
+  })
 
   useEffect(() => {
     if (!detail) return
@@ -569,7 +609,29 @@ export function CinemaDetailPage({
             {(detail.seasons.length > 0 || detail.episodes.length > 0) && (
               <section className="mrd-surface space-y-4 rounded-[24px] p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold tracking-tight">分季选集</h2>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-base font-semibold tracking-tight">分季选集</h2>
+                    {canFollow && selectedSeason !== null ? (
+                      <Button
+                        size="sm"
+                        variant={followed ? 'ghost' : 'tonal'}
+                        disabled={followMut.isPending || unfollowMut.isPending}
+                        onClick={() =>
+                          followed ? unfollowMut.mutate(followed.id) : followMut.mutate(selectedSeason)
+                        }
+                        title="追这部剧的这一季，新出的集会自动找资源入库"
+                      >
+                        {followed
+                          ? `已追 · 取消${followed.missing_count > 0 ? `（缺 ${followed.missing_count} 集）` : ''}`
+                          : `追剧 · 第 ${selectedSeason} 季`}
+                      </Button>
+                    ) : null}
+                    {followNotice ? (
+                      <span className="text-[11px]" style={{ color: 'var(--mrd-danger)' }}>
+                        {followNotice}
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {detail.seasons.map((s) => {
                       const active = selectedSeason === s.season_number

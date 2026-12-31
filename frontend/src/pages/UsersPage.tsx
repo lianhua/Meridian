@@ -203,6 +203,9 @@ export function UsersPage({ user }: { user: SessionUserInfo }) {
                           </div>
                           <p className="mt-0.5 text-[11px]" style={{ color: 'var(--mrd-text-tertiary)' }}>
                             并发上限 {item.max_concurrent_streams} 路
+                            {item.max_resolution
+                              ? ` · 分辨率上限 ${item.max_resolution >= 2160 ? '4K' : `${item.max_resolution}p`}`
+                              : ''}
                             {item.max_content_rating ? ` · 分级上限 ${item.max_content_rating}` : ''}
                             {item.can_request && item.role !== 'super_admin' ? ' · 可求片' : ''}
                           </p>
@@ -419,6 +422,9 @@ function UserEditorModal({
     existing?.playback_account_policy ?? 'prefer',
   )
   const [maxStreams, setMaxStreams] = useState(String(existing?.max_concurrent_streams ?? 3))
+  const [maxResolution, setMaxResolution] = useState<string>(
+    existing?.max_resolution != null ? String(existing.max_resolution) : 'unlimited',
+  )
   const [maxRating, setMaxRating] = useState(existing?.max_content_rating ?? '')
   const [canRequest, setCanRequest] = useState(existing?.can_request ?? false)
   const [disabled, setDisabled] = useState(existing?.disabled ?? false)
@@ -430,6 +436,8 @@ function UserEditorModal({
       const parsedStreams = Math.max(1, Math.min(20, Number.parseInt(maxStreams, 10) || 3))
       const effectiveAcct = assignedAcctId === '__follow__' ? null : assignedAcctId
       const effectiveRating = maxRating.trim() ? maxRating.trim() : null
+      const parsedResolution =
+        maxResolution === 'unlimited' ? null : Number.parseInt(maxResolution, 10)
 
       if (mode === 'create') {
         if (!username.trim()) {
@@ -448,6 +456,7 @@ function UserEditorModal({
           allowed_library_ids: effectiveLibs,
           max_content_rating: effectiveRating,
           max_concurrent_streams: parsedStreams,
+          max_resolution: parsedResolution,
           personal_p115_acct_id: effectiveAcct,
           playback_account_policy: playbackPolicy,
           can_request: canRequest,
@@ -469,6 +478,7 @@ function UserEditorModal({
         allowed_library_ids: effectiveLibs,
         max_content_rating: effectiveRating,
         max_concurrent_streams: parsedStreams,
+        max_resolution: parsedResolution,
         personal_p115_acct_id: effectiveAcct,
         playback_account_policy: playbackPolicy,
         can_request: canRequest,
@@ -589,6 +599,24 @@ function UserEditorModal({
               value={maxStreams}
               onChange={(e) => setMaxStreams(e.target.value)}
               className="mrd-input"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--mrd-text-secondary)' }}>
+              最高分辨率
+            </label>
+            <GlassSelect
+              value={maxResolution}
+              onChange={setMaxResolution}
+              ariaLabel="选择最高分辨率"
+              options={[
+                { value: 'unlimited', label: '不限制' },
+                { value: '2160', label: '4K (2160p)' },
+                { value: '1080', label: '1080p' },
+                { value: '720', label: '720p' },
+                { value: '480', label: '480p' },
+              ]}
             />
           </div>
 

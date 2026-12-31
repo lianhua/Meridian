@@ -12,6 +12,7 @@ pub mod config_backup;
 pub mod diagnostics;
 pub mod discover;
 pub mod error;
+pub mod follows;
 pub mod library_preview;
 pub mod media;
 pub mod organize;
@@ -66,6 +67,7 @@ pub use config_backup::{
 pub use diagnostics::{DiagnosticCounts, DiagnosticsRepo};
 pub use discover::{DiscoverRepo, NewSubscriptionParams, SubscriptionRecord};
 pub use error::DbError;
+pub use follows::{FollowsRepo, UserFollowRecord};
 pub use library_preview::{
     LibraryPreviewEpisode, LibraryPreviewFilter, LibraryPreviewItem, LibraryPreviewRepo,
     LibraryPreviewSummary, SavedCloudFile, ShareBackedFile,

@@ -11,8 +11,8 @@ use crate::DbError;
 macro_rules! user_cols {
     () => {
         "id, username, password_hash, role, allowed_library_ids, \
-         max_content_rating, max_concurrent_streams, personal_p115_acct_id, \
-         playback_account_policy, can_request, disabled, created_at, updated_at"
+         max_content_rating, max_concurrent_streams, max_resolution, \
+         personal_p115_acct_id, playback_account_policy, can_request, disabled, created_at, updated_at"
     };
 }
 
@@ -26,6 +26,8 @@ pub struct UserRecord {
     pub allowed_library_ids: Vec<Uuid>,
     pub max_content_rating: Option<String>,
     pub max_concurrent_streams: i32,
+    /// Highest video height the user may watch; `None` means no limit.
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     pub playback_account_policy: String,
     /// May browse the discovery page and request titles; administrators always may.
@@ -55,6 +57,7 @@ impl UserRecord {
             allowed_library_ids: self.allowed_library_ids.clone(),
             max_content_rating: self.max_content_rating.clone(),
             max_concurrent_streams: self.max_concurrent_streams,
+            max_resolution: self.max_resolution,
             personal_p115_acct_id: self.personal_p115_acct_id,
             playback_account_policy: self.playback_account_policy.clone(),
             can_request: self.can_request,
@@ -74,6 +77,8 @@ pub struct UserPublic {
     pub allowed_library_ids: Vec<Uuid>,
     pub max_content_rating: Option<String>,
     pub max_concurrent_streams: i32,
+    /// Highest video height the user may watch; `None` means no limit.
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     pub playback_account_policy: String,
     /// May browse the discovery page and request titles; administrators always may.
@@ -92,6 +97,7 @@ pub struct NewUserParams<'a> {
     pub allowed_library_ids: &'a [Uuid],
     pub max_content_rating: Option<&'a str>,
     pub max_concurrent_streams: i32,
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     pub playback_account_policy: &'a str,
     pub can_request: bool,
@@ -104,6 +110,7 @@ pub struct UpdateUserParams {
     pub allowed_library_ids: Option<Vec<Uuid>>,
     pub max_content_rating: Option<Option<String>>,
     pub max_concurrent_streams: Option<i32>,
+    pub max_resolution: Option<Option<i16>>,
     pub personal_p115_acct_id: Option<Option<Uuid>>,
     pub playback_account_policy: Option<String>,
     pub can_request: Option<bool>,
@@ -191,9 +198,9 @@ impl UserRepo {
         let row = sqlx::query_as::<_, UserRecord>(concat!(
             "INSERT INTO users ( \
                  id, username, password_hash, role, allowed_library_ids, \
-                 max_content_rating, max_concurrent_streams, \
+                 max_content_rating, max_concurrent_streams, max_resolution, \
                  personal_p115_acct_id, playback_account_policy, can_request \
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ",
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ",
             user_cols!()
         ))
         .bind(user_id)
@@ -203,6 +210,7 @@ impl UserRepo {
         .bind(params.allowed_library_ids)
         .bind(params.max_content_rating)
         .bind(params.max_concurrent_streams)
+        .bind(params.max_resolution)
         .bind(params.personal_p115_acct_id)
         .bind(params.playback_account_policy)
         .bind(params.can_request)
@@ -232,6 +240,9 @@ impl UserRepo {
         let next_streams = params
             .max_concurrent_streams
             .unwrap_or(existing.max_concurrent_streams);
+        let next_resolution = params
+            .max_resolution
+            .unwrap_or(existing.max_resolution);
         let next_acct = params
             .personal_p115_acct_id
             .unwrap_or(existing.personal_p115_acct_id);
@@ -248,11 +259,12 @@ impl UserRepo {
                  allowed_library_ids = $3, \
                  max_content_rating = $4, \
                  max_concurrent_streams = $5, \
-                 personal_p115_acct_id = $6, \
-                 playback_account_policy = $7, \
-                 disabled = $8, \
-                 password_hash = $9, \
-                 can_request = $10, \
+                 max_resolution = $6, \
+                 personal_p115_acct_id = $7, \
+                 playback_account_policy = $8, \
+                 disabled = $9, \
+                 password_hash = $10, \
+                 can_request = $11, \
                  updated_at = now() \
              WHERE id = $1 RETURNING ",
             user_cols!()
@@ -262,6 +274,7 @@ impl UserRepo {
         .bind(&next_libs)
         .bind(&next_rating)
         .bind(next_streams)
+        .bind(next_resolution)
         .bind(next_acct)
         .bind(&next_policy)
         .bind(next_disabled)

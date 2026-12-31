@@ -17,6 +17,7 @@ use meridian_server::outbox_worker::spawn_outbox_worker;
 use meridian_server::plugin_hooks::spawn_plugin_event_dispatcher;
 use meridian_server::plugin_schedule::spawn_plugin_scheduler;
 use meridian_server::ratings::spawn_rating_sync;
+use meridian_server::routes::follows::spawn_follows_sync;
 use meridian_server::series_progress::spawn_series_progress_sync;
 use meridian_server::share_patrol::spawn_share_patrol;
 use meridian_server::shutdown::{park_jobs, stop_requested};
@@ -158,6 +159,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     spawn_notification_dispatcher(state.clone(), shutdown_rx.clone());
     spawn_acquisition_tracker(state.clone(), shutdown_rx.clone());
     spawn_series_progress_sync(state.clone(), shutdown_rx.clone());
+    spawn_follows_sync(state.clone(), shutdown_rx.clone());
     spawn_collection_sync(state.clone(), shutdown_rx.clone());
     spawn_rating_sync(state.clone(), shutdown_rx.clone());
     spawn_plugin_scheduler(state.clone(), shutdown_rx.clone());

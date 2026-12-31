@@ -6,6 +6,7 @@ import { Button } from '../components/Button'
 import { CinemaNavBar, type CinemaCategoryFilter } from '../components/CinemaNavBar'
 import { CinemaPlayerOverlay, type ActivePlaybackTarget } from '../components/CinemaPlayerOverlay'
 import { CollectionGrid } from '../components/CollectionGrid'
+import { FollowsPanel } from '../components/FollowsPanel'
 import { GlassSelect } from '../components/GlassSelect'
 import {
   cardPlaybackTarget,
@@ -89,7 +90,7 @@ export function CinemaPage({ user }: { user: SessionUserInfo }) {
       const loaded = pages.reduce((n, p) => n + p.items.length, 0)
       return last.items.length > 0 && loaded < last.total ? loaded : undefined
     },
-    enabled: isFiltered && category !== 'collection',
+    enabled: isFiltered && category !== 'collection' && category !== 'follows',
   })
   const filteredItems = filteredQuery.data?.pages.flatMap((p) => p.items) ?? []
   const filteredTotal = filteredQuery.data?.pages[0]?.total ?? 0
@@ -145,6 +146,8 @@ export function CinemaPage({ user }: { user: SessionUserInfo }) {
           </div>
         ) : home && home.stats.total_items === 0 ? (
           <EmptyCinemaState />
+        ) : category === 'follows' ? (
+          <FollowsPanel />
         ) : category === 'collection' ? (
           <CollectionGrid query={debouncedQuery} />
         ) : isFiltered ? (

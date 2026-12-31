@@ -139,6 +139,8 @@ export interface SessionUserInfo {
   allowed_library_ids: string[]
   max_content_rating: string | null
   max_concurrent_streams: number
+  /** Highest video height the account may watch; `null` means no limit. */
+  max_resolution: number | null
   personal_p115_acct_id?: string | null
   playback_account_policy?: 'prefer' | 'strict' | string
   /** May browse the discovery page and request titles; administrators always may. */
@@ -2061,6 +2063,8 @@ export interface PlaybackSessionResponse {
   is_played: boolean
   browser_compat_warning: boolean
   browser_compat_hint: string | null
+  /** Highest video height the caller may watch; `null` means no limit. */
+  max_resolution: number | null
   /** `null` when the server cannot convert this file. */
   transcode: TranscodeOffer | null
 }
@@ -2324,6 +2328,39 @@ export function setCinemaFavorite(itemId: string, favorite: boolean) {
   return putJson<{ is_favorite: boolean }>(`/api/v1/cinema/items/${itemId}/favorite`, { favorite })
 }
 
+/** One followed season of the current user ("追剧"). */
+export interface FollowView {
+  id: string
+  user_id: string
+  media_source: string
+  media_external_id: string
+  media_kind: string
+  target_season: number
+  title: string
+  poster_path: string | null
+  /** Aired episodes of the season still missing from the library. */
+  missing_count: number
+  subscription_state: string | null
+  /** One library item of the title, for linking to its detail page. */
+  media_item_id: string | null
+  created_at: string
+  updated_at: string
+  poster_url: string | null
+}
+
+export function fetchCinemaFollows() {
+  return request<FollowView[]>('/api/v1/cinema/follows')
+}
+
+/** Follows one season; omitted season picks the latest aired one on TMDb. */
+export function followSeason(itemId: string, season: number | null) {
+  return putJson<FollowView>(`/api/v1/cinema/items/${itemId}/follows`, { season })
+}
+
+export function unfollowSeason(followId: string) {
+  return del<{ deleted: boolean }>(`/api/v1/cinema/follows/${followId}`)
+}
+
 export function createPlaybackSession(mediaFileId: string) {
   return postJson<PlaybackSessionResponse>(`/api/v1/playback/${mediaFileId}/session`)
 }
@@ -2512,6 +2549,7 @@ interface CreateUserRequest {
   allowed_library_ids: string[]
   max_content_rating?: string | null
   max_concurrent_streams: number
+  max_resolution?: number | null
   personal_p115_acct_id?: string | null
   playback_account_policy: PlaybackAccountPolicy
   can_request: boolean
@@ -2522,6 +2560,7 @@ interface UpdateUserRequest {
   allowed_library_ids?: string[]
   max_content_rating?: string | null
   max_concurrent_streams?: number
+  max_resolution?: number | null
   personal_p115_acct_id?: string | null
   playback_account_policy?: PlaybackAccountPolicy
   can_request?: boolean

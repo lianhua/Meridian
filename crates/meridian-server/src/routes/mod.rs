@@ -8,6 +8,7 @@ pub mod danmaku_compat;
 pub mod discover;
 pub mod emby;
 pub mod files;
+pub mod follows;
 pub mod frontend;
 pub mod library_preview;
 pub mod media;

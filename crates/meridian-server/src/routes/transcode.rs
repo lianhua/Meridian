@@ -87,7 +87,7 @@ pub async fn create_transcode(
     connection: Connection,
     headers: axum::http::HeaderMap,
     AxumPath(media_file_id): AxumPath<Uuid>,
-    Json(request): Json<CreateTranscodeRequest>,
+    Json(mut request): Json<CreateTranscodeRequest>,
 ) -> Result<ApiSuccess<TranscodeResponse>, ApiError> {
     let settings = load_settings(state.db.pool())
         .await
@@ -132,6 +132,14 @@ pub async fn create_transcode(
     let audio = pick_audio(&streams, request.audio_stream_index);
     let burn = pick_burn(&streams, request.subtitle_stream_index, &request_id)?;
 
+    // A per-user resolution cap silently downgrades asks above it, and turns "original"
+    // into a downscale when the source itself is over the cap.
+    if let Some(cap) = auth.max_resolution {
+        let cap = u32::try_from(cap).unwrap_or(2160);
+        if request.height.map_or(video.height > cap, |height| height > cap) {
+            request.height = Some(cap);
+        }
+    }
     let (target, pipelines) = conversion(
         &request,
         &found,

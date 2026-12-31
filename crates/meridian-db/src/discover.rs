@@ -187,6 +187,31 @@ impl DiscoverRepo {
         Ok(row)
     }
 
+    /// Finds the newest subscription for `(media_source, media_external_id, target_season)`
+    /// without creating one; `None` when nothing tracks it yet.
+    pub async fn find_subscription_by_media(
+        pool: &PgPool,
+        media_source: &str,
+        media_external_id: &str,
+        target_season: Option<i32>,
+    ) -> Result<Option<SubscriptionRecord>, DbError> {
+        let row = sqlx::query_as::<_, SubscriptionRecord>(concat!(
+            "SELECT ",
+            subscription_cols!(),
+            " FROM subscriptions \
+             WHERE media_source = $1 \
+               AND media_external_id = $2 \
+               AND ($3::int IS NULL AND target_season IS NULL OR target_season = $3) \
+             ORDER BY created_at DESC LIMIT 1"
+        ))
+        .bind(media_source)
+        .bind(media_external_id)
+        .bind(target_season)
+        .fetch_optional(pool)
+        .await?;
+        Ok(row)
+    }
+
     /// Creates a subscription if none exists for `(media_source, media_external_id, media_kind, target_season)`,
     /// returning `(record, created_flag)`.
     pub async fn create_or_get_subscription(

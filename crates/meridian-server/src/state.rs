@@ -32,6 +32,8 @@ pub struct CachedSessionUser {
     pub allowed_library_ids: Vec<Uuid>,
     pub max_content_rating: Option<String>,
     pub max_concurrent_streams: i32,
+    /// Highest video height the user may watch; `None` means no limit.
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     pub playback_account_policy: String,
     #[serde(default)]

@@ -2369,6 +2369,29 @@ impl MediaRepo {
     }
 
     /// Loads a full media item detail with seasons, episodes, files, and streams in 5 batch queries (`I-09`).
+    /// Loads one `media_items` row without seasons, episodes or files; `None` when unknown.
+    pub async fn find_item_row_by_id(
+        pool: &PgPool,
+        media_item_id: Uuid,
+    ) -> Result<Option<MediaItemRecord>, DbError> {
+        sqlx::query_as::<_, MediaItemRecord>(
+            r"
+            SELECT id, library_id, media_kind, media_source, media_external_id,
+                   title, original_title, release_year, content_rating, overview,
+                   poster_path, backdrop_path, origin_countries, genre_ids,
+                   pinyin_initials, pinyin_full, rating_douban, rating_tmdb,
+                   imdb_id, douban_id, bangumi_id, rating_imdb, rating_community,
+                   locked_fields, manual_image_types, metadata_json, created_at, updated_at
+            FROM media_items
+            WHERE id = $1
+            ",
+        )
+        .bind(media_item_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(Into::into)
+    }
+
     pub async fn get_media_item_detail(
         pool: &PgPool,
         media_item_id: Uuid,

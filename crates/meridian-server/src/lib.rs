@@ -388,14 +388,19 @@ fn media_routes() -> Router<AppState> {
             "/cinema/collections/{tmdb_id}",
             get(collections::get_collection),
         )
+        .route("/cinema/follows", get(routes::follows::list_follows))
         .route(
             "/cinema/items/{id}",
-            get(routes::playback::cinema_item_detail),
+            get(routes::playback::cinema_item_detail).put(routes::follows::follow_item),
         )
         .route("/cinema/items/{id}/ratings", get(ratings::get_item_ratings))
         .route(
             "/cinema/items/{id}/favorite",
             put(routes::playback::set_cinema_favorite),
+        )
+        .route(
+            "/cinema/follows/{follow_id}",
+            delete(routes::follows::unfollow_item),
         )
         .route(
             "/cinema/items/{id}/skip-rules",

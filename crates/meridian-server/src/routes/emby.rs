@@ -79,6 +79,8 @@ pub struct EmbyAuthUser {
     pub username: String,
     pub role: UserRole,
     pub allowed_library_ids: Vec<Uuid>,
+    /// Highest video height the user may watch; `None` means no limit.
+    pub max_resolution: Option<i16>,
     pub personal_p115_acct_id: Option<Uuid>,
     pub playback_account_policy: String,
     pub raw_token: String,
@@ -114,6 +116,7 @@ impl FromRequestParts<AppState> for EmbyAuthUser {
             username: session.username,
             role: session.role,
             allowed_library_ids: session.allowed_library_ids,
+            max_resolution: session.max_resolution,
             personal_p115_acct_id: session.personal_p115_acct_id,
             playback_account_policy: session.playback_account_policy,
             raw_token,
@@ -1066,6 +1069,7 @@ async fn authenticate_by_name(
         allowed_library_ids: user.allowed_library_ids.clone(),
         max_content_rating: user.max_content_rating.clone(),
         max_concurrent_streams: user.max_concurrent_streams,
+        max_resolution: user.max_resolution,
         personal_p115_acct_id: user.personal_p115_acct_id,
         playback_account_policy: user.playback_account_policy.clone(),
         can_request: user.can_request,
@@ -3041,6 +3045,13 @@ async fn deliver_emby_file(
         .ok_or_else(|| ApiError::not_found("未找到可播放视频文件", request_id))?;
 
     verify_library_access(&auth.allowed_library_ids, file.library_id, request_id)?;
+    crate::routes::playback::ensure_resolution_cap(
+        state.db.pool(),
+        auth.max_resolution,
+        file.media_file_id,
+        request_id,
+    )
+    .await?;
     let pref = PlaybackAccountPref {
         user_id: auth.user_id,
         account_id: auth.personal_p115_acct_id,

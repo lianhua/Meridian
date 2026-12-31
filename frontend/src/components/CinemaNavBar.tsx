@@ -18,9 +18,9 @@ import { Segmented } from './Segmented'
 import { ThemeMenu } from './ThemeMenu'
 import { absoluteUrl } from '../lib/format'
 import { useCopiedFlag, useLogout } from '../lib/hooks'
-import { fetchBrandingSettings, type SessionUserInfo } from '../lib/api'
+import { fetchBrandingSettings, fetchCinemaFollows, type SessionUserInfo } from '../lib/api'
 
-export type CinemaCategoryFilter = 'all' | 'movie' | 'tv' | 'anime' | 'collection'
+export type CinemaCategoryFilter = 'all' | 'movie' | 'tv' | 'anime' | 'collection' | 'follows'
 
 export function CinemaNavBar({
   user,
@@ -47,6 +47,13 @@ export function CinemaNavBar({
     queryFn: fetchBrandingSettings,
     staleTime: 5 * 60 * 1000,
   })
+  const followsQuery = useQuery({
+    queryKey: ['cinema', 'follows'],
+    queryFn: fetchCinemaFollows,
+    staleTime: 60 * 1000,
+  })
+  // Followed seasons that still miss episodes are the "new episode" reminder.
+  const followBadge = followsQuery.data?.filter((f) => f.missing_count > 0).length ?? 0
   const cinemaName = brandingQuery.data?.cinema_name || 'Meridian 影院'
   const embyServerName = brandingQuery.data?.emby_server_name || 'Meridian'
   const serverOrigin = typeof window !== 'undefined' ? absoluteUrl('') : 'http://127.0.0.1:8080'
@@ -59,6 +66,7 @@ export function CinemaNavBar({
     { value: 'tv', label: '剧集' },
     { value: 'anime', label: '动画' },
     { value: 'collection', label: '合集' },
+    { value: 'follows', label: followBadge > 0 ? `订阅 ${followBadge}` : '订阅' },
   ]
 
   return (

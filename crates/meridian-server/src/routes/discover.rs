@@ -1403,7 +1403,7 @@ fn season_is_over(p: &SeriesProgressRecord, season: i32) -> bool {
 
 /// State and missing episodes as the library stands now; `None` when the library or `TMDb`
 /// cannot be read, so nothing is concluded from it.
-async fn compute_subscription_progress(
+pub(crate) async fn compute_subscription_progress(
     state: &AppState,
     tmdb_id: u64,
     media_kind: &str,
