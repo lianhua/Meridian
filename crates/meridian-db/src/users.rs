@@ -240,9 +240,7 @@ impl UserRepo {
         let next_streams = params
             .max_concurrent_streams
             .unwrap_or(existing.max_concurrent_streams);
-        let next_resolution = params
-            .max_resolution
-            .unwrap_or(existing.max_resolution);
+        let next_resolution = params.max_resolution.unwrap_or(existing.max_resolution);
         let next_acct = params
             .personal_p115_acct_id
             .unwrap_or(existing.personal_p115_acct_id);

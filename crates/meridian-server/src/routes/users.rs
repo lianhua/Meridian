@@ -389,10 +389,7 @@ fn validate_concurrent_streams(val: i32, request_id: &str) -> Result<i32, ApiErr
 }
 
 /// Accepts the video-height caps the cinema understands; `None` clears the limit.
-fn validate_max_resolution(
-    value: Option<i16>,
-    request_id: &str,
-) -> Result<Option<i16>, ApiError> {
+fn validate_max_resolution(value: Option<i16>, request_id: &str) -> Result<Option<i16>, ApiError> {
     const ALLOWED: [i16; 4] = [480, 720, 1080, 2160];
     match value {
         None => Ok(None),

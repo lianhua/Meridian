@@ -81,7 +81,10 @@ impl FollowsRepo {
     }
 
     /// All seasons one user follows, newest first, with the linked subscription state.
-    pub async fn list_by_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<UserFollowRecord>, DbError> {
+    pub async fn list_by_user(
+        pool: &PgPool,
+        user_id: Uuid,
+    ) -> Result<Vec<UserFollowRecord>, DbError> {
         sqlx::query_as::<_, UserFollowRecord>(
             "SELECT f.id, f.user_id, f.media_source, f.media_external_id, f.media_kind, \
                  f.target_season, f.title, f.poster_path, f.missing_count, \
@@ -123,13 +126,11 @@ impl FollowsRepo {
 
     /// Stores how many aired episodes the season is still missing, for reminders.
     pub async fn set_missing_count(pool: &PgPool, id: Uuid, count: i32) -> Result<(), DbError> {
-        sqlx::query(
-            "UPDATE user_follows SET missing_count = $2, updated_at = now() WHERE id = $1",
-        )
-        .bind(id)
-        .bind(count)
-        .execute(pool)
-        .await?;
+        sqlx::query("UPDATE user_follows SET missing_count = $2, updated_at = now() WHERE id = $1")
+            .bind(id)
+            .bind(count)
+            .execute(pool)
+            .await?;
         Ok(())
     }
 

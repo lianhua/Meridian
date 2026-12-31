@@ -349,7 +349,13 @@ pub async fn play_signed_media(
     };
 
     if let Some(user) = &user_opt {
-        ensure_resolution_cap(state.db.pool(), user.max_resolution, file.media_file_id, &request_id).await?;
+        ensure_resolution_cap(
+            state.db.pool(),
+            user.max_resolution,
+            file.media_file_id,
+            &request_id,
+        )
+        .await?;
     }
 
     let pref = user_opt.as_ref().map(|u| PlaybackAccountPref {
@@ -1335,7 +1341,9 @@ pub(crate) async fn ensure_resolution_cap(
         && height > i32::from(cap)
     {
         return Err(ApiError::forbidden(
-            &format!("该账号最高分辨率为 {cap}P，本片源（{height}P）超出限制；请在内置影院播放，会自动转码到限制以内"),
+            &format!(
+                "该账号最高分辨率为 {cap}P，本片源（{height}P）超出限制；请在内置影院播放，会自动转码到限制以内"
+            ),
             request_id,
         ));
     }

@@ -136,7 +136,10 @@ pub async fn create_transcode(
     // into a downscale when the source itself is over the cap.
     if let Some(cap) = auth.max_resolution {
         let cap = u32::try_from(cap).unwrap_or(2160);
-        if request.height.map_or(video.height > cap, |height| height > cap) {
+        if request
+            .height
+            .map_or(video.height > cap, |height| height > cap)
+        {
             request.height = Some(cap);
         }
     }

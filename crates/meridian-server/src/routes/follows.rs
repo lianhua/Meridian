@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
-use axum::extract::{Path as AxumPath, State};
 use axum::Json;
+use axum::extract::{Path as AxumPath, State};
 use serde::Deserialize;
 use tokio::sync::watch;
 use uuid::Uuid;
@@ -18,7 +18,7 @@ use crate::auth_middleware::AuthUser;
 use crate::error::ApiError;
 use crate::response::{ApiSuccess, RequestId};
 use crate::routes::discover::{
-    compute_subscription_progress, subscribe_title, CreateSubscriptionRequest,
+    CreateSubscriptionRequest, compute_subscription_progress, subscribe_title,
 };
 use crate::state::AppState;
 
@@ -46,9 +46,12 @@ pub async fn list_follows(
     let follows = FollowsRepo::list_by_user(state.db.pool(), auth.user_id)
         .await
         .map_err(|err| ApiError::from_db(&err, &request_id))?;
-    let posters = poster_urls(&state, follows.iter().filter_map(|f| f.poster_path.as_deref()))
-        .await
-        .map_err(|err| ApiError::from_db(&err, &request_id))?;
+    let posters = poster_urls(
+        &state,
+        follows.iter().filter_map(|f| f.poster_path.as_deref()),
+    )
+    .await
+    .map_err(|err| ApiError::from_db(&err, &request_id))?;
     let views = follows
         .into_iter()
         .map(|record| {
@@ -144,7 +147,10 @@ pub async fn follow_item(
             .and_then(|map| map.get(path).cloned()),
         None => None,
     };
-    Ok(ApiSuccess::ok(FollowView { record, poster_url }, request_id))
+    Ok(ApiSuccess::ok(
+        FollowView { record, poster_url },
+        request_id,
+    ))
 }
 
 /// `DELETE /api/v1/cinema/follows/{id}` stops following one season. When nobody else follows
@@ -184,7 +190,10 @@ pub async fn unfollow_item(
         .await
         .map_err(|err| ApiError::from_db(&err, &request_id))?
         && subscription.user_id == auth.user_id
-        && !matches!(subscription.state.as_str(), "fulfilled" | "washing" | "completed")
+        && !matches!(
+            subscription.state.as_str(),
+            "fulfilled" | "washing" | "completed"
+        )
         && DiscoverRepo::delete_subscription(pool, subscription.id)
             .await
             .map_err(|err| ApiError::from_db(&err, &request_id))?
@@ -196,7 +205,10 @@ pub async fn unfollow_item(
         );
     }
 
-    Ok(ApiSuccess::ok(serde_json::json!({ "deleted": true }), request_id))
+    Ok(ApiSuccess::ok(
+        serde_json::json!({ "deleted": true }),
+        request_id,
+    ))
 }
 
 /// Rechecks every follow against `TMDb` and the library, refreshes the missing-episode
