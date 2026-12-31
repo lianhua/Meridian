@@ -36,6 +36,7 @@ pub struct FollowsRepo;
 
 impl FollowsRepo {
     /// Follows one season for a user; returns the row either way.
+    #[allow(clippy::too_many_arguments)]
     pub async fn follow(
         pool: &PgPool,
         user_id: Uuid,
