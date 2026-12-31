@@ -1,5 +1,9 @@
 name: Build & Publish Docker Image
 
+env:
+  # Fork version line starts after upstream 0.7.20; main builds are 0.7.21-main.<run>.
+  FORK_VERSION: "0.7.21"
+
 on:
   push:
     branches: [main]
@@ -105,6 +109,8 @@ jobs:
             export MERIDIAN_VERSION="${GITHUB_REF_NAME#v}"
           elif [ -n "${INPUT_VERSION}" ]; then
             export MERIDIAN_VERSION="${INPUT_VERSION}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/main" ]]; then
+            export MERIDIAN_VERSION="${FORK_VERSION}-main.${GITHUB_RUN_NUMBER}"
           fi
           cp .cargo/config.toml.example .cargo/config.toml
           cargo build --release -p meridian-server
@@ -236,6 +242,9 @@ jobs:
             fi
           else
             TAGS="edge"
+          fi
+          if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/main" && -z "${INPUT_TAG}" ]]; then
+            TAGS="latest,${FORK_VERSION}-main.${GITHUB_RUN_NUMBER}"
           fi
           echo "list=${TAGS}" >> "$GITHUB_OUTPUT"
 
