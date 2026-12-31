@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckIcon, ChevronDownIcon, SearchIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Dialog } from './Dialog'
@@ -43,12 +43,15 @@ function episodeCode(e: LibraryPreviewEpisode): string {
 /** Season by season: what TMDB lists, what has aired and what the library holds. */
 export function SeriesProgressDialog({
   item,
+  focus,
   onClose,
   onCheck,
   onFillMissing,
   onSearchResources,
 }: {
   item: LibraryPreviewItem | null
+  /** Episode to open and scroll to, e.g. when coming from the calendar. */
+  focus?: { season: number; episode: number } | null
   onClose: () => void
   /** Looks for new episodes and better versions of one season. */
   onCheck: (season: number) => void
@@ -127,6 +130,7 @@ export function SeriesProgressDialog({
               progress={tracked.get(n)}
               episodes={held.filter((e) => e.season_number === n)}
               pending={subscribe.isPending && subscribe.variables === n}
+              focusEpisode={focus?.season === n ? focus.episode : null}
               retrying={retry.isPending && retry.variables === tracked.get(n)?.subscription?.id}
               retryPending={retry.isPending}
               onSubscribe={() => subscribe.mutate(n)}
@@ -172,6 +176,7 @@ function SeasonLine({
   progress: s,
   episodes,
   pending,
+  focusEpisode,
   retrying,
   retryPending,
   onSubscribe,
@@ -186,6 +191,8 @@ function SeasonLine({
   progress: SeasonProgressRow | undefined
   episodes: LibraryPreviewEpisode[]
   pending: boolean
+  /** Episode to open and scroll to, when jumped here from the calendar. */
+  focusEpisode: number | null
   retrying: boolean
   retryPending: boolean
   onSubscribe: () => void
@@ -195,7 +202,14 @@ function SeasonLine({
   onRetryAuto: () => void
   onDelete: (episode: LibraryPreviewEpisode) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(focusEpisode !== null)
+  const focusRef = useRef<HTMLLIElement | null>(null)
+  useEffect(() => {
+    if (focusEpisode !== null) setOpen(true)
+  }, [focusEpisode])
+  useEffect(() => {
+    if (open && focusEpisode !== null) focusRef.current?.scrollIntoView({ block: 'center' })
+  }, [open, focusEpisode, episodes.length])
   const scale = s ? Math.max(s.total, s.have, 1) : 1
   const complete = s !== undefined && s.aired > 0 && s.missing.length === 0
   const canSubscribe = s !== undefined && (s.missing.length > 0 || s.aired < s.total)
@@ -319,7 +333,13 @@ function SeasonLine({
       {open ? (
         <ul className="mt-2 pl-4">
           {episodes.map((e) => (
-            <li key={e.id} className="flex min-h-7.5 items-center gap-2 text-xs">
+            <li
+              key={e.id}
+              ref={e.episode_number === focusEpisode ? focusRef : undefined}
+              className={`flex min-h-7.5 items-center gap-2 rounded-lg px-1 text-xs ${
+                e.episode_number === focusEpisode ? 'bg-[var(--mrd-accent-soft)]' : ''
+              }`}
+            >
               <span className="w-8 shrink-0 tabular-nums" style={{ color: 'var(--mrd-text-tertiary)' }}>
                 {e.episode_number}
               </span>

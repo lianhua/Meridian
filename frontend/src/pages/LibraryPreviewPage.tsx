@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -135,15 +135,57 @@ function finishedJobNotice(job: OutboxJobRecord): Notice | null {
   return ok(r.has_poster ? `${title}元数据已刷新` : `${title}元数据已刷新，TMDb 上仍没有海报`)
 }
 
-export function LibraryPreviewPage({ user }: { user: SessionUserInfo }) {
+export function LibraryPreviewPage({
+  user,
+  focus,
+}: {
+  user: SessionUserInfo
+  focus?: { tmdb: number; season: number; episode: number }
+}) {
   const queryClient = useQueryClient()
   const [libraryId, setLibraryId] = useState('')
   const [confirm, setConfirm] = useState<LibraryPreviewItem | null>(null)
   const [deleteTargets, setDeleteTargets] = useState<LibraryPreviewItem[]>([])
   const [resetSelectionTick, setResetSelectionTick] = useState(0)
   const [progressItem, setProgressItem] = useState<LibraryPreviewItem | null>(null)
+  const [episodeFocus, setEpisodeFocus] = useState<{ season: number; episode: number } | null>(null)
   const [upgrade, setUpgrade] = useState<UpgradeTarget | null>(null)
   const [resourceTarget, setResourceTarget] = useState<{ item: LibraryPreviewItem; season: number } | null>(null)
+  const focusKey = useRef<string | null>(null)
+  const focusTmdb = focus?.tmdb
+  const focusSeason = focus?.season
+  const focusEpisode = focus?.episode
+
+  useEffect(() => {
+    if (!focusTmdb || !focusSeason || !focusEpisode) return
+    const key = `${focusTmdb}:${focusSeason}:${focusEpisode}`
+    if (focusKey.current === key) return
+    focusKey.current = key
+    let cancelled = false
+    void fetchLibraryPreviewItems({ q: String(focusTmdb), page_size: 10 })
+      .then((page) => {
+        if (cancelled) return
+        const item = page.items.find(
+          (i) => i.media_source === 'tmdb' && i.media_external_id === String(focusTmdb) && i.media_kind !== 'movie',
+        )
+        if (!item) {
+          focusKey.current = null
+          notify({ kind: 'err', text: '媒体库里还没有这部剧的入库记录。' })
+          return
+        }
+        setLibraryId(item.library_id)
+        setEpisodeFocus({ season: focusSeason, episode: focusEpisode })
+        setProgressItem(item)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        focusKey.current = null
+        notify({ kind: 'err', text: errorText(err, '打开剧集失败，请稍后重试。') })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [focusTmdb, focusSeason, focusEpisode])
 
   const librariesQuery = useQuery({
     queryKey: ['library-preview', 'libraries'],
@@ -196,7 +238,10 @@ export function LibraryPreviewPage({ user }: { user: SessionUserInfo }) {
     onSaveShare: setConfirm,
     onRefresh: (item) => refreshMutation.mutate(item),
     onFillSubtitles: (item) => subtitleMutation.mutate(item),
-    onProgress: setProgressItem,
+    onProgress: (item) => {
+      setEpisodeFocus(null)
+      setProgressItem(item)
+    },
     onUpgrade: (item) => setUpgrade({ item, season: null }),
     onDelete: (item) => setDeleteTargets([item]),
   })
@@ -335,18 +380,25 @@ export function LibraryPreviewPage({ user }: { user: SessionUserInfo }) {
 
       <SeriesProgressDialog
         item={progressItem}
-        onClose={() => setProgressItem(null)}
+        focus={episodeFocus}
+        onClose={() => {
+          setProgressItem(null)
+          setEpisodeFocus(null)
+        }}
         onCheck={(season) => {
           if (progressItem) setUpgrade({ item: progressItem, season })
           setProgressItem(null)
+          setEpisodeFocus(null)
         }}
         onFillMissing={(season, missing) => {
           if (progressItem) setUpgrade({ item: progressItem, season, missingEpisodes: missing })
           setProgressItem(null)
+          setEpisodeFocus(null)
         }}
         onSearchResources={(season) => {
           if (progressItem) setResourceTarget({ item: progressItem, season })
           setProgressItem(null)
+          setEpisodeFocus(null)
         }}
       />
       <UpgradeDialog target={upgrade} onClose={() => setUpgrade(null)} />

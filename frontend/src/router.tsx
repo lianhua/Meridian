@@ -182,7 +182,25 @@ const librariesRoute = createRoute({
 const libraryPreviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library-preview',
-  component: withPage(() => <RequireAuth adminOnly render={(user) => <LibraryPreviewPage user={user} />} />, LibraryPreviewPage),
+  validateSearch: (search: Record<string, unknown>): { tmdb?: number; season?: number; episode?: number } => {
+    const positive = (value: unknown) => {
+      const n = typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN
+      return Number.isInteger(n) && n > 0 ? n : undefined
+    }
+    return {
+      tmdb: positive(search.tmdb),
+      season: positive(search.season),
+      episode: positive(search.episode),
+    }
+  },
+  component: withPage(() => {
+    const search = libraryPreviewRoute.useSearch()
+    const focus =
+      search.tmdb && search.season && search.episode
+        ? { tmdb: search.tmdb, season: search.season, episode: search.episode }
+        : undefined
+    return <RequireAuth adminOnly render={(user) => <LibraryPreviewPage user={user} focus={focus} />} />
+  }, LibraryPreviewPage),
 })
 
 const storageRoute = createRoute({

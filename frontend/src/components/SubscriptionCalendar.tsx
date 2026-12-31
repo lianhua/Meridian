@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Button } from './Button'
 import { ChevronRightIcon } from './Icons'
 import { fetchSubscriptionCalendar, type CalendarEntry, type CalendarEpisodeStatus } from '../lib/api'
@@ -39,10 +40,17 @@ const episodesOf = (a: Airing) =>
 
 /** Tracked series by air date: a month grid (Monday first), or a list of days on a phone. */
 export function SubscriptionCalendar() {
+  const navigate = useNavigate()
   const [cursor, setCursor] = useState(() => {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
+  const openEntry = (e: CalendarEntry) => {
+    void navigate({
+      to: '/library-preview',
+      search: { tmdb: Number(e.tmdb_id), season: e.season_number, episode: e.episode_number },
+    })
+  }
 
   const monthStart = cursor
   const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0)
@@ -136,7 +144,14 @@ export function SubscriptionCalendar() {
                         className="flex items-baseline gap-2 rounded-xl px-3 py-2 text-xs"
                         style={{ color: STATUS_STYLE[e.status].color, backgroundColor: STATUS_STYLE[e.status].bg }}
                       >
-                        <span className="min-w-0 flex-1 truncate font-semibold">{e.title}</span>
+                        <button
+                          type="button"
+                          onClick={() => openEntry(e)}
+                          title="打开剧集进度"
+                          className="min-w-0 flex-1 cursor-pointer truncate text-left font-semibold hover:underline"
+                        >
+                          {e.title}
+                        </button>
                         <span className="shrink-0 tabular-nums">
                           第 {e.season_number} 季 {episodesOf(e)} 集
                         </span>
@@ -179,14 +194,16 @@ export function SubscriptionCalendar() {
                     {day.getDate()}
                   </span>
                   {entries.map((e) => (
-                    <span
+                    <button
+                      type="button"
                       key={`${e.subscription_id}-${e.season_number}-${e.episode_number}`}
+                      onClick={() => openEntry(e)}
                       title={`${e.title} 第 ${e.season_number} 季 ${episodesOf(e)} 集，${STATUS_STYLE[e.status].label}`}
-                      className="truncate rounded-md px-1.5 py-0.5 text-[10.5px] font-medium leading-snug"
+                      className="cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-[10.5px] font-medium leading-snug hover:underline"
                       style={{ color: STATUS_STYLE[e.status].color, backgroundColor: STATUS_STYLE[e.status].bg }}
                     >
                       {e.title} {episodesOf(e)}
-                    </span>
+                    </button>
                   ))}
                 </div>
               )

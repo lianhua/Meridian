@@ -10,6 +10,7 @@ import { EditRequestDialog, RequestCard, RequestDialog, seasonName } from '../co
 import { ChartError, ChartRow, TitleDialog, TitleGrid, TmdbMissing, chartGroups, chartQuery } from '../components/DiscoverCharts'
 import { Pager } from '../components/Pager'
 import { SubscriptionCalendar } from '../components/SubscriptionCalendar'
+import { UpgradeDialog, type UpgradeTarget } from '../components/UpgradeDialog'
 import { GlassSelect } from '../components/GlassSelect'
 import { ResourceSearchModal } from '../components/ResourceSearchModal'
 import { ResourceChannelsButton } from '../components/ResourceChannels'
@@ -35,6 +36,7 @@ import {
   deleteSubscription,
   fetchAcquisitions,
   fetchBrowseSources,
+  fetchLibraryPreviewItems,
   fetchMediaRequests,
   fetchSubscriptions,
   formatRelativeTime,
@@ -75,6 +77,8 @@ export function DiscoverPage({ user }: { user: SessionUserInfo }) {
   const [submittedSearch, setSubmittedSearch] = useState('')
   const [opened, setOpened] = useState<DiscoverChartItem | null>(null)
   const [resourceItem, setResourceItem] = useState<DiscoverChartItem | null>(null)
+  const [resourceSub, setResourceSub] = useState<SubscriptionView | null>(null)
+  const [upgrade, setUpgrade] = useState<UpgradeTarget | null>(null)
   const [asking, setAsking] = useState<DiscoverChartItem | null>(null)
   const isAdmin = user.role === 'super_admin'
 
@@ -220,6 +224,30 @@ export function DiscoverPage({ user }: { user: SessionUserInfo }) {
         kind: 'err',
         text: errorText(err, '搜索下载失败，请稍后重试。'),
       })
+    },
+  })
+
+  const fillMissingMutation = useMutation({
+    mutationFn: async (sub: SubscriptionView) => {
+      const page = await fetchLibraryPreviewItems({ q: sub.media_external_id, page_size: 10 })
+      const item = page.items.find(
+        (i) =>
+          i.media_source === 'tmdb' &&
+          i.media_external_id === sub.media_external_id &&
+          i.media_kind !== 'movie',
+      )
+      return { sub, item }
+    },
+    onSuccess: ({ sub, item }) => {
+      if (item) {
+        setUpgrade({ item, season: sub.target_season, missingEpisodes: sub.missing_episodes })
+      } else {
+        notify({ kind: 'ok', text: '媒体库里还没有这部剧，已打开资源搜索。' })
+        setResourceSub(sub)
+      }
+    },
+    onError: (err) => {
+      notify({ kind: 'err', text: errorText(err, '读取片库信息失败，请稍后重试。') })
     },
   })
 
@@ -416,8 +444,11 @@ export function DiscoverPage({ user }: { user: SessionUserInfo }) {
             onRefresh={(id) => refreshSubMutation.mutate(id)}
             onAcquire={(id) => acquireMutation.mutate(id)}
             onDelete={(id) => deleteSubMutation.mutate(id)}
+            onFillMissing={(sub) => fillMissingMutation.mutate(sub)}
+            onSearchResources={setResourceSub}
             refreshPending={refreshSubMutation.isPending}
             acquiringId={acquireMutation.isPending ? acquireMutation.variables : undefined}
+            fillingId={fillMissingMutation.isPending ? fillMissingMutation.variables?.id : undefined}
           />
         )}
         {activeTab === 'subscriptions' && (
@@ -457,6 +488,22 @@ export function DiscoverPage({ user }: { user: SessionUserInfo }) {
           />
         )}
         {resourceItem && <ResourceSearchModal key="resources" item={resourceItem} onClose={() => setResourceItem(null)} />}
+        {resourceSub && (
+          <ResourceSearchModal
+            key={`sub-resources-${resourceSub.id}`}
+            item={{
+              tmdb_id: Number(resourceSub.media_external_id),
+              media_kind: resourceSub.media_kind,
+              title: resourceSub.title,
+              original_title: resourceSub.original_title,
+              release_year: resourceSub.release_year,
+              poster_url: resourceSub.poster_url,
+            }}
+            season={resourceSub.media_kind === 'movie' ? null : resourceSub.target_season}
+            onClose={() => setResourceSub(null)}
+          />
+        )}
+        <UpgradeDialog target={upgrade} onClose={() => setUpgrade(null)} />
         {asking && <RequestDialog key="ask" item={asking} onClose={() => setAsking(null)} />}
       </AnimatePresence>
     </>
@@ -587,16 +634,22 @@ function SubscriptionsPanel({
   onRefresh,
   onAcquire,
   onDelete,
+  onFillMissing,
+  onSearchResources,
   refreshPending,
   acquiringId,
+  fillingId,
 }: {
   subscriptions: SubscriptionView[]
   acquisitions: AcquisitionRecord[]
   onRefresh: (id: string) => void
   onAcquire: (id: string) => void
   onDelete: (id: string) => void
+  onFillMissing: (sub: SubscriptionView) => void
+  onSearchResources: (sub: SubscriptionView) => void
   refreshPending: boolean
   acquiringId?: string
+  fillingId?: string
 }) {
   if (subscriptions.length === 0) {
     return (
@@ -631,9 +684,22 @@ function SubscriptionsPanel({
                   .filter(Boolean)
                   .join(' · ')}
               </p>
-              <p className="mt-2 text-[13px] font-medium" style={{ color: subscriptionColor(sub.state) }}>
-                {subscriptionProgress(sub)}
-              </p>
+              {sub.media_kind !== 'movie' && sub.missing_episodes.length > 0 ? (
+                <button
+                  type="button"
+                  disabled={fillingId === sub.id}
+                  onClick={() => onFillMissing(sub)}
+                  title="查看能补齐这些缺失集的资源"
+                  className="mt-2 cursor-pointer self-start text-left text-[13px] font-medium underline decoration-dotted underline-offset-2 hover:opacity-80 disabled:cursor-default disabled:opacity-60"
+                  style={{ color: subscriptionColor(sub.state) }}
+                >
+                  {fillingId === sub.id ? '正在读取片库…' : `${subscriptionProgress(sub)} · 补集`}
+                </button>
+              ) : (
+                <p className="mt-2 text-[13px] font-medium" style={{ color: subscriptionColor(sub.state) }}>
+                  {subscriptionProgress(sub)}
+                </p>
+              )}
               {searching && sub.last_search_note ? (
                 <p className="mt-1 text-[11px]" style={{ color: 'var(--mrd-text-secondary)' }}>
                   {sub.last_search_note}
@@ -647,13 +713,16 @@ function SubscriptionsPanel({
                   ))}
                 </ul>
               )}
-              <div className="mt-auto flex items-center gap-1.5 pt-3">
+              <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
                 {searching && (
                   <Button size="sm" variant="tonal" disabled={acquiringId != null} onClick={() => onAcquire(sub.id)}>
                     <SearchIcon size={12} />
                     {acquiringId === sub.id ? '正在找…' : '现在找资源'}
                   </Button>
                 )}
+                <Button size="sm" onClick={() => onSearchResources(sub)}>
+                  搜资源
+                </Button>
                 <Button size="sm" disabled={refreshPending} onClick={() => onRefresh(sub.id)}>
                   核对片库
                 </Button>
