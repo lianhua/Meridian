@@ -90,14 +90,17 @@ function sortedFiles(files: RapidPreviewFile[]) {
 export function ResourceSearchModal({
   item,
   request,
+  season: initialSeason,
   onClose,
 }: {
   item: Pick<DiscoverChartItem, 'tmdb_id' | 'media_kind' | 'title' | 'original_title' | 'release_year' | 'poster_url'>
   /** What is taken is for this media request. */
   request?: MediaRequest
+  /** Season searched when there is no request to name one. */
+  season?: number | null
   onClose: () => void
 }) {
-  const season = request?.season ?? null
+  const season = request?.season ?? initialSeason ?? null
   const media = item.tmdb_id ? { kind: item.media_kind, tmdb_id: item.tmdb_id, request: request?.id } : undefined
   const [share, setShare] = useState<{ accountId: string; link: string } | null>(null)
   const [armed, setArmed] = useState<string | null>(null)
@@ -153,6 +156,7 @@ export function ResourceSearchModal({
       return takeResource({
         instance_id: args.instanceId,
         candidate,
+        season,
         media,
         selected_files: args.selectedFiles,
       })

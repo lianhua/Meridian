@@ -24,6 +24,7 @@ import {
   TvIcon,
 } from '../components/Icons'
 import { Pager } from '../components/Pager'
+import { ResourceSearchModal } from '../components/ResourceSearchModal'
 import { SeriesProgressDialog } from '../components/SeriesProgressDialog'
 import { UpgradeDialog, type UpgradeTarget } from '../components/UpgradeDialog'
 import { describeLibraryDelete, describeSubtitleFill } from './TasksPage'
@@ -142,6 +143,7 @@ export function LibraryPreviewPage({ user }: { user: SessionUserInfo }) {
   const [resetSelectionTick, setResetSelectionTick] = useState(0)
   const [progressItem, setProgressItem] = useState<LibraryPreviewItem | null>(null)
   const [upgrade, setUpgrade] = useState<UpgradeTarget | null>(null)
+  const [resourceTarget, setResourceTarget] = useState<{ item: LibraryPreviewItem; season: number } | null>(null)
 
   const librariesQuery = useQuery({
     queryKey: ['library-preview', 'libraries'],
@@ -199,7 +201,12 @@ export function LibraryPreviewPage({ user }: { user: SessionUserInfo }) {
     onDelete: (item) => setDeleteTargets([item]),
   })
 
-  const dialogOpen = confirm !== null || deleteTargets.length > 0 || progressItem !== null || upgrade !== null
+  const dialogOpen =
+    confirm !== null ||
+    deleteTargets.length > 0 ||
+    progressItem !== null ||
+    upgrade !== null ||
+    resourceTarget !== null
   const deleteFiles = deleteTargets.reduce((sum, item) => sum + item.files, 0)
   const deleteBytes = deleteTargets.reduce((sum, item) => sum + item.size_bytes, 0)
   const hasUnownedSource = deleteTargets.some((item) => item.share_files > 0 || item.ingest === 'local')
@@ -333,8 +340,31 @@ export function LibraryPreviewPage({ user }: { user: SessionUserInfo }) {
           if (progressItem) setUpgrade({ item: progressItem, season })
           setProgressItem(null)
         }}
+        onFillMissing={(season, missing) => {
+          if (progressItem) setUpgrade({ item: progressItem, season, missingEpisodes: missing })
+          setProgressItem(null)
+        }}
+        onSearchResources={(season) => {
+          if (progressItem) setResourceTarget({ item: progressItem, season })
+          setProgressItem(null)
+        }}
       />
       <UpgradeDialog target={upgrade} onClose={() => setUpgrade(null)} />
+      {resourceTarget ? (
+        <ResourceSearchModal
+          key={`resources-${resourceTarget.item.id}-${resourceTarget.season}`}
+          item={{
+            tmdb_id: Number(resourceTarget.item.media_external_id),
+            media_kind: resourceTarget.item.media_kind,
+            title: resourceTarget.item.title,
+            original_title: resourceTarget.item.original_title,
+            release_year: resourceTarget.item.release_year,
+            poster_url: mediaImageUrl(resourceTarget.item.poster_path, 360),
+          }}
+          season={resourceTarget.season}
+          onClose={() => setResourceTarget(null)}
+        />
+      ) : null}
 
     </AppShell>
   )

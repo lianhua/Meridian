@@ -17,6 +17,8 @@ export interface UpgradeTarget {
   item: LibraryPreviewItem
   /** `null` for a film, or the latest season of a series. */
   season: number | null
+  /** Only list resources that cover these missing episodes. */
+  missingEpisodes?: number[]
 }
 
 const offerKey = (o: UpgradeOffer) => `${o.instance_id}:${o.candidate.id}`
@@ -53,11 +55,16 @@ function Offers({ target }: { target: UpgradeTarget }) {
   })
   const error = check.error ?? take.error
   const checked = data?.season ?? season
+  const missing = target.missingEpisodes?.length ? target.missingEpisodes : null
+  const allOffers = data?.offers ?? []
+  const offers = missing
+    ? allOffers.filter((o) => o.new_episodes.some((e) => missing.includes(e)))
+    : allOffers
 
   return (
     <>
       <div className="flex items-center gap-2 pb-3">
-        {data && data.seasons.length > 1 && checked !== null ? (
+        {!missing && data && data.seasons.length > 1 && checked !== null ? (
           <div className="w-28">
             <GlassSelect
               size="sm"
@@ -69,7 +76,9 @@ function Offers({ target }: { target: UpgradeTarget }) {
           </div>
         ) : null}
         <span className="min-w-0 flex-1 text-xs" style={{ color: 'var(--mrd-text-secondary)' }}>
-          {data && !check.isFetching ? summary(data.offers.length, data.found, data.note) : null}
+          {data && !check.isFetching
+            ? summary(offers.length, allOffers.length, data.found, data.note, missing !== null)
+            : null}
         </span>
         <Button size="sm" disabled={check.isFetching} onClick={() => void check.refetch()}>
           <RefreshIcon size={13} />
@@ -87,7 +96,7 @@ function Offers({ target }: { target: UpgradeTarget }) {
         </div>
       ) : (
         <ul className="space-y-2">
-          {data?.offers.map((offer) => (
+          {offers.map((offer) => (
             <OfferRow
               key={offerKey(offer)}
               offer={offer}
@@ -103,8 +112,9 @@ function Offers({ target }: { target: UpgradeTarget }) {
   )
 }
 
-function summary(offers: number, found: number, note: string | null): string {
-  if (offers > 0) return note ? `${offers} 个可用 · ${note}` : `${offers} 个可用`
+function summary(offers: number, allOffers: number, found: number, note: string | null, missingOnly: boolean): string {
+  if (offers > 0) return `${offers} 个${missingOnly ? '可补缺集' : '可用'}${note ? ` · ${note}` : ''}`
+  if (missingOnly && allOffers > 0) return `找到 ${allOffers} 个资源，都不能补齐缺失集`
   if (note) return note
   return found > 0 ? `找到 ${found} 个资源，都不比库里的好` : '没有找到资源'
 }

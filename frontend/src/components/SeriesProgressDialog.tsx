@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckIcon, ChevronDownIcon, SearchIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Dialog } from './Dialog'
+import { notify } from './Toaster'
 import {
   ApiClientError,
+  acquireSubscription,
   deleteLibraryPreviewEpisode,
   fetchLibraryPreviewEpisodes,
   fetchSeriesProgress,
@@ -13,7 +15,7 @@ import {
   type SeasonProgressRow,
   type SeriesProgressDetail,
 } from '../lib/api'
-import { episodeRanges } from '../lib/format'
+import { episodeRanges, errorText } from '../lib/format'
 
 function shortDate(iso: string): string {
   const [, m, d] = iso.split('-')
@@ -43,11 +45,17 @@ export function SeriesProgressDialog({
   item,
   onClose,
   onCheck,
+  onFillMissing,
+  onSearchResources,
 }: {
   item: LibraryPreviewItem | null
   onClose: () => void
   /** Looks for new episodes and better versions of one season. */
   onCheck: (season: number) => void
+  /** Lists resources that cover the missing episodes of one season. */
+  onFillMissing: (season: number, missing: number[]) => void
+  /** Opens the manual resource search for one season. */
+  onSearchResources: (season: number) => void
 }) {
   const queryClient = useQueryClient()
   const [removing, setRemoving] = useState<LibraryPreviewEpisode | null>(null)
@@ -71,6 +79,22 @@ export function SeriesProgressDialog({
   const remove = useMutation({
     mutationFn: (episode: LibraryPreviewEpisode) => deleteLibraryPreviewEpisode(item!.id, episode.id),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: episodesKey }),
+  })
+  const retry = useMutation({
+    mutationFn: (subscriptionId: string) => acquireSubscription(subscriptionId),
+    onSuccess: (r) => {
+      notify(
+        r.skipped
+          ? { kind: 'err', text: `${r.skipped}。` }
+          : {
+              kind: r.failed > 0 && r.submitted === 0 ? 'err' : 'ok',
+              text: `${r.note ?? '已有资源在下载或整理中'}。`,
+            },
+      )
+      void queryClient.invalidateQueries({ queryKey })
+      void queryClient.invalidateQueries({ queryKey: ['discover'] })
+    },
+    onError: (err) => notify({ kind: 'err', text: errorText(err, '搜索下载失败，请稍后重试。') }),
   })
 
   // Deleting the last episode took the series along.
@@ -103,8 +127,16 @@ export function SeriesProgressDialog({
               progress={tracked.get(n)}
               episodes={held.filter((e) => e.season_number === n)}
               pending={subscribe.isPending && subscribe.variables === n}
+              retrying={retry.isPending && retry.variables === tracked.get(n)?.subscription?.id}
+              retryPending={retry.isPending}
               onSubscribe={() => subscribe.mutate(n)}
               onCheck={() => onCheck(n)}
+              onFillMissing={(missing) => onFillMissing(n, missing)}
+              onSearchResources={() => onSearchResources(n)}
+              onRetryAuto={() => {
+                const id = tracked.get(n)?.subscription?.id
+                if (id) retry.mutate(id)
+              }}
               onDelete={setRemoving}
             />
           ))}
@@ -140,8 +172,13 @@ function SeasonLine({
   progress: s,
   episodes,
   pending,
+  retrying,
+  retryPending,
   onSubscribe,
   onCheck,
+  onFillMissing,
+  onSearchResources,
+  onRetryAuto,
   onDelete,
 }: {
   number: number
@@ -149,8 +186,13 @@ function SeasonLine({
   progress: SeasonProgressRow | undefined
   episodes: LibraryPreviewEpisode[]
   pending: boolean
+  retrying: boolean
+  retryPending: boolean
   onSubscribe: () => void
   onCheck: () => void
+  onFillMissing: (missing: number[]) => void
+  onSearchResources: () => void
+  onRetryAuto: () => void
   onDelete: (episode: LibraryPreviewEpisode) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -237,9 +279,37 @@ function SeasonLine({
         </button>
       </div>
       {s?.missing.length ? (
-        <p className="mt-1.5 pl-4 text-[11px]" style={{ color: 'var(--mrd-warning)' }}>
-          缺 {episodeRanges(s.missing)}
-        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-4 text-[11px]">
+          <button
+            type="button"
+            onClick={() => onFillMissing(s.missing)}
+            title="查看能补齐这些缺失集的资源"
+            className="cursor-pointer underline decoration-dotted underline-offset-2 hover:opacity-80"
+            style={{ color: 'var(--mrd-warning)' }}
+          >
+            缺 {episodeRanges(s.missing)} · 补集
+          </button>
+          <button
+            type="button"
+            onClick={onSearchResources}
+            className="cursor-pointer rounded-md px-1.5 py-0.5 font-medium hover:bg-[var(--mrd-bg-subtle)]"
+            style={{ color: 'var(--mrd-accent)' }}
+          >
+            搜资源
+          </button>
+          {s.subscription?.state === 'searching' ? (
+            <button
+              type="button"
+              onClick={onRetryAuto}
+              disabled={retryPending}
+              title="立即按订阅自动搜索并获取缺集"
+              className="cursor-pointer rounded-md px-1.5 py-0.5 font-medium hover:bg-[var(--mrd-bg-subtle)] disabled:cursor-default disabled:opacity-50"
+              style={{ color: 'var(--mrd-accent)' }}
+            >
+              {retrying ? '正在找…' : '重试自动找'}
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {unreadable.length > 0 && !open ? (
         <p className="mt-1.5 pl-4 text-[11px]" style={{ color: 'var(--mrd-danger)' }}>
