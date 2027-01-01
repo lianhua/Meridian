@@ -348,7 +348,14 @@ pub async fn play_signed_media(
         None
     };
 
-    if let Some(user) = &user_opt {
+    // The transcoder reads the original source through this signed URL on the viewer's behalf;
+    // its output is already clamped to the cap in `create_transcode`, so the source read itself
+    // must not be rejected by the direct-play cap.
+    let loopback = connection.client_ip().is_some_and(|ip| ip.is_loopback());
+    let transcoder = player_user_agent(&headers) == PROBE_USER_AGENT && loopback;
+    if let Some(user) = &user_opt
+        && !transcoder
+    {
         ensure_resolution_cap(
             state.db.pool(),
             user.max_resolution,
